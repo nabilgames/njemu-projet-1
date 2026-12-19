@@ -773,11 +773,16 @@ int cdrom_process_ipl(void)
 		return 0;
 	}
 
-	if (resource_file_read(&resource, cdrom_cache, length) != length ||
-		!resource_file_close(&resource))
+	/* cdfs n'accepte que des lectures multiples de 2048 octets : on lit un
+	 * secteur complet (comme le reste du code) puis on verifie la taille. */
 	{
-		printf("NCDZ: IPL: lecture de IPL.TXT incomplete (%u octets attendus)\n", (unsigned)length);
-		return 0;
+		size_t got = resource_file_read(&resource, cdrom_cache, 0x800);
+		(void)resource_file_close(&resource);
+		if (got != length)
+		{
+			printf("NCDZ: IPL: lecture de IPL.TXT incomplete (%u/%u octets)\n", (unsigned)got, (unsigned)length);
+			return 0;
+		}
 	}
 	printf("NCDZ: IPL: IPL.TXT %u octets\n", (unsigned)length);
 
