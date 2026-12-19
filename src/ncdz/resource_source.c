@@ -104,15 +104,15 @@ bool resource_source_stat(resource_source_t *source,
         if (length < 0 || (size_t)length >= sizeof(path))
             return false;
 
-        if (stat(path, &st) == 0 && S_ISREG(st.st_mode))
+        if (stat(path, &st) == 0 && (S_ISREG(st.st_mode) || st.st_size > 0))
         {
+            /* Pilotes PS2 : S_IFREG peut manquer, mais la taille est fournie. */
             info->size = (uint64_t)st.st_size;
             return true;
         }
         else
         {
-            /* Pilotes PS2 : stat() peut ne pas marquer S_IFREG.
-             * On ouvre le fichier et on mesure sa taille. */
+            /* Dernier recours : ouvrir le fichier et mesurer sa taille. */
             int fd = open(path, O_RDONLY, 0777);
             off_t end;
 
