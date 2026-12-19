@@ -192,39 +192,14 @@ size_t resource_file_read(resource_file_t *file, void *dst, size_t size)
         /* Les pilotes PS2 peuvent renvoyer des lectures partielles :
          * on boucle jusqu'a obtenir la taille demandee ou la fin du fichier. */
         size_t total = 0;
-        static unsigned char bounce[2048];
 
         while (total < size)
         {
-            size_t remaining = size - total;
-            ssize_t result;
+            ssize_t result = read(file->backend.fd, (char *)dst + total, size - total);
 
-            if (remaining >= 2048)
-            {
-                /* Partie alignee : lecture directe, multiple de 2048. */
-                result = read(file->backend.fd, (char *)dst + total,
-                              remaining & ~(size_t)2047);
-                if (result <= 0)
-                    break;
-                total += (size_t)result;
-            }
-            else
-            {
-                /* Fin non alignee : cdfs refuse les lectures qui ne sont pas
-                 * un multiple de 2048. On lit un secteur complet puis on
-                 * repositionne le fichier juste apres les octets utilises. */
-                size_t use;
-
-                result = read(file->backend.fd, bounce, sizeof(bounce));
-                if (result <= 0)
-                    break;
-                use = (size_t)result < remaining ? (size_t)result : remaining;
-                memcpy((char *)dst + total, bounce, use);
-                total += use;
-                if ((size_t)result > use)
-                    lseek(file->backend.fd, -(off_t)((size_t)result - use), SEEK_CUR);
+            if (result <= 0)
                 break;
-            }
+            total += (size_t)result;
         }
         return total;
     }
@@ -243,8 +218,7 @@ bool resource_file_close(resource_file_t *file)
         return false;
 
     if (file->type == RESOURCE_SOURCE_DIRECTORY)
-        /* Le pilote cdfs peut renvoyer une valeur non nulle a la fermeture. */
-        (void)close(file->backend.fd);
+        ok = close(file->backend.fd) == 0;
     else if (file->type == RESOURCE_SOURCE_ZIP)
         ok = zip_entry_close(&file->backend.zip);
 
