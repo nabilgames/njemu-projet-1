@@ -189,8 +189,19 @@ size_t resource_file_read(resource_file_t *file, void *dst, size_t size)
 
     if (file->type == RESOURCE_SOURCE_DIRECTORY)
     {
-        ssize_t result = read(file->backend.fd, dst, size);
-        return result < 0 ? 0 : (size_t)result;
+        /* Les pilotes PS2 peuvent renvoyer des lectures partielles :
+         * on boucle jusqu'a obtenir la taille demandee ou la fin du fichier. */
+        size_t total = 0;
+
+        while (total < size)
+        {
+            ssize_t result = read(file->backend.fd, (char *)dst + total, size - total);
+
+            if (result <= 0)
+                break;
+            total += (size_t)result;
+        }
+        return total;
     }
 
     if (file->type == RESOURCE_SOURCE_ZIP)
