@@ -6,7 +6,9 @@
  *
  ******************************************************************************/
 
+#include <dirent.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -23,8 +25,27 @@ bool resource_source_open_directory(resource_source_t *source, const char *path)
 
     if (source == NULL || path == NULL || source->type != RESOURCE_SOURCE_NONE)
         return false;
-    if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode))
-        return false;
+
+    if (stat(path, &st) == 0)
+    {
+        if (!S_ISDIR(st.st_mode))
+        {
+            printf("NCDZ: %s n'est pas un dossier\n", path);
+            return false;
+        }
+    }
+    else
+    {
+        /* Certains pilotes (cdfs:) ne gerent pas stat() : essai avec opendir() */
+        DIR *dir = opendir(path);
+
+        if (dir == NULL)
+        {
+            printf("NCDZ: dossier introuvable: %s\n", path);
+            return false;
+        }
+        closedir(dir);
+    }
 
     length = snprintf(source->backend.directory,
                       sizeof(source->backend.directory),
@@ -81,11 +102,32 @@ bool resource_source_stat(resource_source_t *source,
 
         if (length < 0 || (size_t)length >= sizeof(path))
             return false;
-        if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
-            return false;
 
-        info->size = (uint64_t)st.st_size;
-        return true;
+        if (stat(path, &st) == 0)
+        {
+            if (!S_ISREG(st.st_mode))
+                return false;
+
+            info->size = (uint64_t)st.st_size;
+            return true;
+        }
+        else
+        {
+            /* Secours pour cdfs: : ouvrir le fichier et mesurer sa taille */
+            int fd = open(path, O_RDONLY, 0777);
+            off_t end;
+
+            if (fd < 0)
+                return false;
+
+            end = lseek(fd, 0, SEEK_END);
+            close(fd);
+            if (end < 0)
+                return false;
+
+            info->size = (uint64_t)end;
+            return true;
+        }
     }
 
     if (source->type == RESOURCE_SOURCE_ZIP)
