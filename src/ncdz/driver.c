@@ -218,11 +218,17 @@ int neogeo_check_game(void)
 			printf("NCDZ: ouverture impossible: %s\n", fname);
 			return 0;
 		}
-		if (resource_file_read(&file, memory_region_cpu1, 0x110) != 0x110 ||
-			!resource_file_close(&file))
+		/* On lit un secteur entier (0x800) : cdfs gere mal les lectures
+		 * dont la taille n'est pas un multiple de 2048. */
 		{
-			printf("NCDZ: lecture impossible: %s\n", fname);
-			return 0;
+			size_t got = resource_file_read(&file, memory_region_cpu1, 0x800);
+
+			resource_file_close(&file);
+			if (got < 0x110)
+			{
+				printf("NCDZ: lecture impossible: %s (%d octets lus)\n", fname, (int)got);
+				return 0;
+			}
 		}
 
 		byte_swap_pairs_in_place(memory_region_cpu1, 0x110);
