@@ -732,7 +732,7 @@ set(OS_SRC ${OS_SRC}
 )
 
 if (PLATFORM STREQUAL "PS2")
-    list(APPEND OS_SRC ps2/ps2_cache_storage.c ps2/ps2_audio_submit.c)
+    list(APPEND OS_SRC ps2/ps2_cache_storage.c ps2/ps2_audio_submit.c ps2/ps2_cdrom_case.c)
     if(PS2_AUDIO_PROFILE)
         list(APPEND OS_SRC ps2/ps2_audio_profile.c)
     endif()
@@ -1533,6 +1533,15 @@ if (PLATFORM STREQUAL "PS2")
     # -fdata-sections so this can discard unused writer/deflate APIs while
     # keeping the upstream library otherwise unmodified.
     target_link_options(${TARGET} PRIVATE -Wl,--gc-sections)
+
+    # Disque ISO9660 (cdrom0:): voir src/ps2/ps2_cdrom_case.c
+    target_link_options(${TARGET} PRIVATE
+        -Wl,--wrap=fopen
+        -Wl,--wrap=open
+        -Wl,--wrap=stat
+        -Wl,--wrap=mkdir
+        -Wl,--wrap=opendir
+    )
 endif()
 
 # Add libmad library if needed
