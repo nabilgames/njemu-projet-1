@@ -7,6 +7,7 @@
  ******************************************************************************/
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
@@ -117,12 +118,27 @@ bool resource_source_stat(resource_source_t *source,
             off_t end;
 
             if (fd < 0)
-                return false;
+            {
+                int err = errno;
+
+                /* Diagnostic + une seconde tentative. */
+                printf("NCDZ: stat: open echoue (errno=%d): %s\n", err, path);
+                fd = open(path, O_RDONLY, 0777);
+                if (fd < 0)
+                {
+                    printf("NCDZ: stat: 2e open echoue (errno=%d): %s\n", errno, path);
+                    return false;
+                }
+                printf("NCDZ: stat: 2e open OK: %s\n", path);
+            }
 
             end = lseek(fd, 0, SEEK_END);
             close(fd);
             if (end < 0)
+            {
+                printf("NCDZ: stat: lseek echoue: %s\n", path);
                 return false;
+            }
 
             info->size = (uint64_t)end;
             return true;
