@@ -11,7 +11,9 @@
 #include "common/path_utils.h"
 #include "common/runtime_paths.h"
 #include "common/ui_defs.h"
-
+#if (EMU_SYSTEM == MVS)
+#include "mvs.h"   /* AJOUT 1 : pour neogeo_bios */
+#endif
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -140,6 +142,11 @@ void file_browser(void) {
 			sprintf(mp3_dir, "%s/mp3", game_dir);
 		}
 	}
+#endif
+#if (EMU_SYSTEM == MVS)
+	/* AJOUT 2 : boot disque. njemu.ini ne peut pas etre ecrit, donc on ne
+	 * montre jamais le menu BIOS. 0 = Europe MVS (Ver. 2), present dans neogeo.zip. */
+	neogeo_bios = 0;
 #endif
 	emu_main();
 #if (EMU_SYSTEM == NCDZ)
