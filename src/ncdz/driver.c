@@ -118,7 +118,6 @@ static void raster_interrupt_aof2(int line);
 
 int neogeo_check_game(void)
 {
-	int posix_fd;
 	char fname[16], path[PATH_MAX], linebuf[128];
 	int i, found = 0, NGH_number;
 	resource_file_t file = {0};
@@ -139,10 +138,10 @@ int neogeo_check_game(void)
 
 		strcpy(game_name, "default");
 
-		if (!path_format(path, sizeof(path), "%sIPL.TMP", launchDir)) return 0;
-
+		/* IPL.TXT est analyse directement en memoire : le disque est en
+		 * lecture seule, on ne peut pas ecrire de fichier temporaire. */
 		if (!resource_source_stat(&ncdz_game_source, "IPL.TXT", &info) ||
-			info.size > memory_length_cpu1)
+			info.size == 0 || info.size > memory_length_cpu1)
 			return 0;
 		i = (int)info.size;
 
@@ -152,61 +151,50 @@ int neogeo_check_game(void)
 			!resource_file_close(&file))
 			return 0;
 
-		posix_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-		if (posix_fd < 0)
 		{
-			return 0;
-		}
-		{ ssize_t io_result = write(posix_fd, memory_region_cpu1, i); (void)io_result; }
-		close(posix_fd);
+			const char *text = (const char *)memory_region_cpu1;
+			int pos = 0;
 
-		posix_fd = open(path, O_RDONLY);
-		if (posix_fd < 0)
-		{
-			remove(path);
-			return 0;
-		}
-
-		while (1)
-		{
-			ssize_t n;
-			char c, *strfname, *strbank, *stroffs, *ext;
-			int bank, offs;
-
-			/* read one line manually */
-			n = 0;
-			while (n < 127) {
-				if (read(posix_fd, &c, 1) <= 0) break;
-				linebuf[n++] = c;
-				if (c == '\n') break;
-			}
-			if (n == 0) break;
-			linebuf[n] = '\0';
-
-			strfname = strtok(linebuf, ",\r\n");
-			strbank  = strtok(NULL, ",\r\n");
-			stroffs  = strtok(NULL, ",\r\n");
-
-			if (strfname == NULL || strbank == NULL || stroffs == NULL)
-				break;
-
-			sscanf(strbank, "%d", &bank);
-			sscanf(stroffs, "%x", &offs);
-			ext = strrchr(strfname, '.');
-
-			if (strcasecmp(ext, ".PRG") == 0 || strcasecmp(ext, ".ARG") == 0)
+			while (pos < i)
 			{
-				if (!bank && !offs)
+				int n = 0;
+				char *strfname, *strbank, *stroffs, *ext;
+				int bank = 0, offs = 0;
+
+				/* read one line */
+				while (pos < i && n < 127)
 				{
-					strcpy(fname, strfname);
-					found = 1;
+					char c = text[pos++];
+					linebuf[n++] = c;
+					if (c == '\n') break;
+				}
+				if (n == 0) break;
+				linebuf[n] = '\0';
+
+				strfname = strtok(linebuf, ",\r\n");
+				strbank  = strtok(NULL, ",\r\n");
+				stroffs  = strtok(NULL, ",\r\n");
+
+				if (strfname == NULL || strbank == NULL || stroffs == NULL)
 					break;
+
+				sscanf(strbank, "%d", &bank);
+				sscanf(stroffs, "%x", &offs);
+				ext = strrchr(strfname, '.');
+				if (ext == NULL)
+					continue;
+
+				if (strcasecmp(ext, ".PRG") == 0 || strcasecmp(ext, ".ARG") == 0)
+				{
+					if (!bank && !offs && strlen(strfname) < sizeof(fname))
+					{
+						strcpy(fname, strfname);
+						found = 1;
+						break;
+					}
 				}
 			}
 		}
-		close(posix_fd);
-
-		remove(path);
 
 		if (!found) return 0;
 
