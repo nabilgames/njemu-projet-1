@@ -82,6 +82,20 @@ int ui_show_popup(int draw) {
 	return 0;
 }
 
+#if (EMU_SYSTEM == NCDZ)
+/* Ouvre le jeu NCDZ : ZIP si le nom finit par .zip, sinon dossier. */
+static int ncdz_try_open(const char *dir)
+{
+	const char *ext;
+
+	resource_source_close(&ncdz_game_source);
+	ext = strrchr(dir, '.');
+	if (ext != NULL && strcasecmp(ext, ".zip") == 0)
+		return resource_source_open_zip(&ncdz_game_source, dir) ? 1 : 0;
+	return resource_source_open_directory(&ncdz_game_source, dir) ? 1 : 0;
+}
+#endif
+
 void file_browser(void) {
 	Loop = LOOP_EXEC;
 	if (!path_format(game_dir, sizeof(game_dir), "%sroms", launchDir))
@@ -119,18 +133,53 @@ void file_browser(void) {
 	}
 #if (EMU_SYSTEM == NCDZ)
 	{
+		char fallback_dir[PATH_MAX];
+		char primary_dir[PATH_MAX];
+		const char *chosen = NULL;
 		const char *ext;
 		char *slash;
 
-	strcat(game_dir, "/");
-	strcat(game_dir, game_name);
+		/* Chemin classique : <launchDir>roms/<jeu> */
+		if (!path_format(fallback_dir, sizeof(fallback_dir), "%s/%s", game_dir, game_name))
+			return;
 
-		resource_source_close(&ncdz_game_source);
+		/* Sur un disque PS2, le BIOS (cdrom0:) ne sait pas lister un
+		 * dossier : on passe par le pilote cdfs: pour le dossier du jeu. */
+		if (strncasecmp(launchDir, "cdrom0:", 7) == 0)
+		{
+			if (!path_format(primary_dir, sizeof(primary_dir), "cdfs:/roms/%s", game_name))
+				return;
+		}
+		else
+		{
+			strcpy(primary_dir, fallback_dir);
+		}
+
+		printf("NCDZ: jeu '%s' essai 1: %s\n", game_name, primary_dir);
+		if (ncdz_try_open(primary_dir))
+		{
+			chosen = primary_dir;
+		}
+		else if (strcmp(primary_dir, fallback_dir) != 0)
+		{
+			printf("NCDZ: echec, essai 2: %s\n", fallback_dir);
+			if (ncdz_try_open(fallback_dir))
+				chosen = fallback_dir;
+		}
+
+		if (chosen == NULL)
+		{
+			printf("NCDZ: impossible d'ouvrir le jeu '%s'\n", game_name);
+			return;
+		}
+		printf("NCDZ: jeu ouvert: %s\n", chosen);
+
+		if (!path_format(game_dir, sizeof(game_dir), "%s", chosen))
+			return;
+
 		ext = strrchr(game_dir, '.');
 		if (ext != NULL && strcasecmp(ext, ".zip") == 0)
 		{
-			if (!resource_source_open_zip(&ncdz_game_source, game_dir))
-				return;
 			strcpy(mp3_dir, game_dir);
 			slash = strrchr(mp3_dir, '/');
 			if (slash != NULL)
@@ -138,8 +187,6 @@ void file_browser(void) {
 		}
 		else
 		{
-			if (!resource_source_open_directory(&ncdz_game_source, game_dir))
-				return;
 			sprintf(mp3_dir, "%s/mp3", game_dir);
 		}
 	}
