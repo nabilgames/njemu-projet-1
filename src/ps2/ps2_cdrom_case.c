@@ -28,7 +28,7 @@
 
 #define CDROM_PREFIX      "cdrom0:"
 #define CDROM_PREFIX_LEN  7
-#define CDFIX_MAX_LOGS    200
+#define CDFIX_MAX_LOGS    400
 
 extern FILE *__real_fopen(const char *path, const char *mode);
 extern int   __real_open(const char *path, int flags, ...);
@@ -93,17 +93,54 @@ static const char *cdrom_fix_case(const char *path, char *out, size_t out_size)
 	return out;
 }
 
+/* Fichiers sans extension (cache_info, crom...) : selon l'outil qui a cree l'ISO,
+ * le nom sur le disque est "CACHE_INFO" ou "CACHE_INFO." (avec un point final).
+ * Si l'ouverture echoue, on reessaie avec un point final. Renvoie 1 si alt est rempli. */
+static int cdrom_alt_dot(const char *fixed, char *alt, size_t alt_size)
+{
+	const char *slash, *base;
+	size_t n;
+
+	if (fixed == NULL)
+		return 0;
+	if (strncmp(fixed, CDROM_PREFIX, CDROM_PREFIX_LEN) != 0 && !cwd_is_cdrom())
+		return 0;
+
+	slash = strrchr(fixed, '/');
+	base = (slash != NULL) ? slash + 1 : fixed;
+	if (*base == '\0' || strchr(base, '.') != NULL || strchr(base, ';') != NULL)
+		return 0;
+
+	n = strlen(fixed);
+	if (n + 2 > alt_size)
+		return 0;
+	memcpy(alt, fixed, n);
+	alt[n] = '.';
+	alt[n + 1] = '\0';
+	if (log_budget > 0)
+	{
+		log_budget--;
+		printf("[cdfix] retry with dot: %s\n", alt);
+	}
+	return 1;
+}
+
 FILE *__wrap_fopen(const char *path, const char *mode)
 {
-	char buf[PATH_MAX];
+	char buf[PATH_MAX], alt[PATH_MAX];
+	const char *fixed = cdrom_fix_case(path, buf, sizeof(buf));
+	FILE *f = __real_fopen(fixed, mode);
 
-	return __real_fopen(cdrom_fix_case(path, buf, sizeof(buf)), mode);
+	if (f == NULL && cdrom_alt_dot(fixed, alt, sizeof(alt)))
+		f = __real_fopen(alt, mode);
+	return f;
 }
 
 int __wrap_open(const char *path, int flags, ...)
 {
-	char buf[PATH_MAX];
-	int mode = 0;
+	char buf[PATH_MAX], alt[PATH_MAX];
+	const char *fixed;
+	int mode = 0, fd;
 
 	if (flags & O_CREAT)
 	{
@@ -113,14 +150,22 @@ int __wrap_open(const char *path, int flags, ...)
 		mode = va_arg(ap, int);
 		va_end(ap);
 	}
-	return __real_open(cdrom_fix_case(path, buf, sizeof(buf)), flags, mode);
+	fixed = cdrom_fix_case(path, buf, sizeof(buf));
+	fd = __real_open(fixed, flags, mode);
+	if (fd < 0 && !(flags & O_CREAT) && cdrom_alt_dot(fixed, alt, sizeof(alt)))
+		fd = __real_open(alt, flags, mode);
+	return fd;
 }
 
 int __wrap_stat(const char *path, struct stat *st)
 {
-	char buf[PATH_MAX];
+	char buf[PATH_MAX], alt[PATH_MAX];
+	const char *fixed = cdrom_fix_case(path, buf, sizeof(buf));
+	int r = __real_stat(fixed, st);
 
-	return __real_stat(cdrom_fix_case(path, buf, sizeof(buf)), st);
+	if (r != 0 && cdrom_alt_dot(fixed, alt, sizeof(alt)))
+		r = __real_stat(alt, st);
+	return r;
 }
 
 int __wrap_mkdir(const char *path, mode_t mode)
