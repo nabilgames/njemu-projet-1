@@ -762,14 +762,24 @@ int cdrom_process_ipl(void)
 
 	memset(cdrom_cache, 0, 0x800);
 	if (!get_resource_length("IPL.TXT", &length))
+	{
+		printf("NCDZ: IPL: taille de IPL.TXT introuvable\n");
 		return 0;
+	}
 
     if (!resource_file_open(&ncdz_game_source, "IPL.TXT", &resource))
+	{
+		printf("NCDZ: IPL: ouverture de IPL.TXT impossible\n");
 		return 0;
+	}
 
 	if (resource_file_read(&resource, cdrom_cache, length) != length ||
 		!resource_file_close(&resource))
+	{
+		printf("NCDZ: IPL: lecture de IPL.TXT incomplete (%u octets attendus)\n", (unsigned)length);
 		return 0;
+	}
+	printf("NCDZ: IPL: IPL.TXT %u octets\n", (unsigned)length);
 
 	total_sectors = 0;
 	loaded_sectors = 0;
@@ -823,7 +833,12 @@ int cdrom_process_ipl(void)
 		}
 
 		if (!get_resource_length(file->name, &file->length))
+		{
+			printf("NCDZ: IPL: fichier introuvable: %s\n", file->name);
 			return 0;
+		}
+		printf("NCDZ: IPL: %s bank=%d offset=%x taille=%u\n",
+			file->name, (int)file->bank, (unsigned)file->offset, (unsigned)file->length);
 		file->sectors = (file->length + 0x7ff) / 0x800;
 
 		total_sectors += file->sectors;
