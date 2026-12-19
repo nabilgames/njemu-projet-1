@@ -118,10 +118,9 @@ static void raster_interrupt_aof2(int line);
 
 int neogeo_check_game(void)
 {
-	char fname[16], path[PATH_MAX], linebuf[128];
+	char fname[64], path[PATH_MAX], linebuf[128];
 	int i, found = 0, NGH_number;
 	resource_file_t file = {0};
-	resource_file_info_t info;
 
 	neogeo_ngh = 0;
 	hack_irq = 0;
@@ -138,18 +137,26 @@ int neogeo_check_game(void)
 
 		strcpy(game_name, "default");
 
-		/* IPL.TXT est analyse directement en memoire : le disque est en
-		 * lecture seule, on ne peut pas ecrire de fichier temporaire. */
-		if (!resource_source_stat(&ncdz_game_source, "IPL.TXT", &info) ||
-			info.size == 0 || info.size > memory_length_cpu1)
-			return 0;
-		i = (int)info.size;
-
+		/* IPL.TXT est lu directement en memoire (disque en lecture seule,
+		 * pas de fichier temporaire). On ne se fie pas a la taille donnee
+		 * par le pilote : on lit jusqu'a la fin du fichier. */
 		if (!resource_file_open(&ncdz_game_source, "IPL.TXT", &file))
+		{
+			printf("NCDZ: IPL.TXT: ouverture impossible\n");
 			return 0;
-		if (resource_file_read(&file, memory_region_cpu1, (size_t)i) != (size_t)i ||
-			!resource_file_close(&file))
-			return 0;
+		}
+		i = 0;
+		{
+			size_t got;
+			uint8_t *buf = (uint8_t *)memory_region_cpu1;
+
+			while (i < 0x10000 &&
+				(got = resource_file_read(&file, buf + i, 0x800)) > 0)
+				i += (int)got;
+		}
+		resource_file_close(&file);
+		printf("NCDZ: IPL.TXT: %d octets lus\n", i);
+		if (i <= 0) return 0;
 
 		{
 			const char *text = (const char *)memory_region_cpu1;
@@ -178,6 +185,9 @@ int neogeo_check_game(void)
 				if (strfname == NULL || strbank == NULL || stroffs == NULL)
 					break;
 
+				while (*strfname == ' ' || *strfname == '\t')
+					strfname++;
+
 				sscanf(strbank, "%d", &bank);
 				sscanf(stroffs, "%x", &offs);
 				ext = strrchr(strfname, '.');
@@ -196,13 +206,24 @@ int neogeo_check_game(void)
 			}
 		}
 
-		if (!found) return 0;
+		if (!found)
+		{
+			printf("NCDZ: IPL.TXT: aucun fichier PRG (bank 0, offset 0) trouve\n");
+			return 0;
+		}
+		printf("NCDZ: programme principal: %s\n", fname);
 
 		if (!resource_file_open(&ncdz_game_source, fname, &file))
+		{
+			printf("NCDZ: ouverture impossible: %s\n", fname);
 			return 0;
+		}
 		if (resource_file_read(&file, memory_region_cpu1, 0x110) != 0x110 ||
 			!resource_file_close(&file))
+		{
+			printf("NCDZ: lecture impossible: %s\n", fname);
 			return 0;
+		}
 
 		byte_swap_pairs_in_place(memory_region_cpu1, 0x110);
 		memcpy(neogeo_game_vectors, memory_region_cpu1, 0x100);
