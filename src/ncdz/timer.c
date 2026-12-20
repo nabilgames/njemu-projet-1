@@ -445,7 +445,21 @@ static void sound_offload_frame_completed(uint64_t frame_end_time)
 int timer_getscanline(void)
 {
 	if (neogeo_driver_type == NORMAL)
-		return 1 + (frame_base >> 6);
+	{
+		int line;
+		int now = frame_base;
+
+		/* Include the time already used by the running 68000, so that a game
+		 * polling the raster counter (wait for vblank) sees the beam move
+		 * even when the frame is not split by timers. */
+		if (active_cpu == CPU_M68000)
+			now += cpu_elapsed_time(CPU_M68000);
+
+		line = 1 + (now >> 6);
+		if (line > RASTER_LINES)
+			line = RASTER_LINES;
+		return line;
+	}
 	else
 		return scanline;
 }
