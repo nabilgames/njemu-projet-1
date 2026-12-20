@@ -17,6 +17,7 @@
 #include "common/filer.h"
 #include "common/config.h"
 #include "common/neogeo_sound_offload.h"
+#include <stdio.h>
 #include <string.h>
 #include "common/memory_sizes.h"
 
@@ -332,6 +333,17 @@ static void neogeo_run(void)
 			}
 
 			update_inputport();
+
+			/* Diagnostic : une ligne toutes les 300 images (environ 5 s). */
+			{
+				static int dbg_frames = 0;
+
+				dbg_frames++;
+				if (dbg_frames == 1 || (dbg_frames % 300) == 0)
+					printf("NCDZ: image %d PC=%06x watchdog=%d\n",
+						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
+						(int)watchdog_counter);
+			}
 		}
 
 		sound_mute(1);
