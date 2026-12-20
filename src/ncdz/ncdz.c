@@ -343,6 +343,26 @@ static void neogeo_run(void)
 					printf("NCDZ: image %d PC=%06x watchdog=%d\n",
 						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
 						(int)watchdog_counter);
+
+				if (dbg_frames == 600)
+				{
+					uint32_t pc = m68000_get_reg(M68K_PC);
+					uint32_t a;
+					int r;
+
+					printf("NCDZ: DUMP SR=%04x\n", (unsigned)m68000_get_reg(M68K_SR));
+					for (r = 0; r < 8; r++)
+						printf("NCDZ: DUMP D%d=%08x A%d=%08x\n", r,
+							(unsigned)m68000_get_reg(M68K_D0 + r), r,
+							(unsigned)m68000_get_reg(M68K_A0 + r));
+					for (a = (pc - 0x40) & ~0xfu; a < pc + 0x40; a += 16)
+					{
+						printf("NCDZ: DUMP %06x:", (unsigned)a);
+						for (r = 0; r < 16; r += 2)
+							printf(" %04x", (unsigned)m68000_read_memory_16(a + r));
+						printf("\n");
+					}
+				}
 			}
 		}
 
