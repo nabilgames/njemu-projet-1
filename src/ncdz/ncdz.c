@@ -17,11 +17,7 @@
 #include "common/filer.h"
 #include "common/config.h"
 #include "common/neogeo_sound_offload.h"
-#include <stdio.h>
 #include <string.h>
-extern int neogeo_ztrace_window;
-extern uint32_t neogeo_zdbg[4];
-extern uint16_t neogeo_zdbg_last_read;
 #include "common/memory_sizes.h"
 
 void swab(const void *restrict src, void *restrict dest, ssize_t nbytes);
@@ -336,87 +332,6 @@ static void neogeo_run(void)
 			}
 
 			update_inputport();
-
-			/* Diagnostic : une ligne toutes les 300 images (environ 5 s). */
-			{
-				static int dbg_frames = 0;
-
-				dbg_frames++;
-				if (dbg_frames == 1 || (dbg_frames % 300) == 0)
-					printf("NCDZ: image %d PC=%06x z80pc=%04x watchdog=%d\n",
-						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
-						(unsigned)z80_get_reg(Z80_PC), (int)watchdog_counter);
-
-				if ((dbg_frames >= 600 && dbg_frames < 612) || (dbg_frames >= 2400 && dbg_frames < 2412))
-				{
-					neogeo_ztrace_window = (dbg_frames < 604) || (dbg_frames >= 2400 && dbg_frames < 2404);
-					printf("NCDZ: F%d PC=%06x D0=%08x D1=%08x D2=%08x w=%u r=%u zc=%u zr=%u last=%04x z80pc=%04x\n",
-						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
-						(unsigned)m68000_get_reg(M68K_D0), (unsigned)m68000_get_reg(M68K_D1),
-						(unsigned)m68000_get_reg(M68K_D2),
-						(unsigned)neogeo_zdbg[0], (unsigned)neogeo_zdbg[1],
-						(unsigned)neogeo_zdbg[2], (unsigned)neogeo_zdbg[3],
-						(unsigned)neogeo_zdbg_last_read, (unsigned)z80_get_reg(Z80_PC));
-				}
-				if (dbg_frames == 600 || dbg_frames == 2400)
-				{
-					uint32_t pc = m68000_get_reg(M68K_PC);
-					uint32_t a;
-					int r;
-
-					printf("NCDZ: DUMP SR=%04x\n", (unsigned)m68000_get_reg(M68K_SR));
-					printf("NCDZ: Z80 PC=%04x SP=%04x AF=%04x HL=%04x HALT=%d IFF1=%d IM=%d IRQ=%d\n",
-						(unsigned)z80_get_reg(Z80_PC), (unsigned)z80_get_reg(Z80_SP),
-						(unsigned)z80_get_reg(Z80_AF), (unsigned)z80_get_reg(Z80_HL),
-						(int)z80_get_reg(Z80_HALT), (int)z80_get_reg(Z80_IFF1),
-						(int)z80_get_reg(Z80_IM), (int)z80_get_reg(Z80_IRQ_STATE));
-					for (r = 0; r < 8; r++)
-						printf("NCDZ: DUMP D%d=%08x A%d=%08x\n", r,
-							(unsigned)m68000_get_reg(M68K_D0 + r), r,
-							(unsigned)m68000_get_reg(M68K_A0 + r));
-					{
-						uint32_t zb[4]; uint8_t zsc = 0, zpend = 0, zres = 0;
-						neogeo_get_z80_shadow_state(zb, &zsc, &zpend, &zres);
-						printf("NCDZ: Z80LATCH commande=%02x pending=%d reponse=%02x\n",
-							(unsigned)zsc, (int)zpend, (unsigned)zres);
-						for (a = 0x0000; a < 0x0040; a += 16)
-						{
-							printf("NCDZ: ZMEM %04x:", (unsigned)a);
-							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
-							printf("\n");
-						}
-						for (a = 0x0120; a < 0x0180; a += 16)
-						{
-							printf("NCDZ: ZMEM %04x:", (unsigned)a);
-							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
-							printf("\n");
-						}
-						for (a = 0x0200; a < 0x0260; a += 16)
-						{
-							printf("NCDZ: ZMEM %04x:", (unsigned)a);
-							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
-							printf("\n");
-						}
-					}
-					{
-						uint32_t sp = m68000_get_reg(M68K_A7);
-						for (a = 0; a < 0x40; a += 16)
-						{
-							printf("NCDZ: STACK %06x:", (unsigned)(sp + a));
-							for (r = 0; r < 16; r += 2)
-								printf(" %04x", (unsigned)m68000_read_memory_16(sp + a + r));
-							printf("\n");
-						}
-					}
-					for (a = (pc - 0x40) & ~0xfu; a < pc + 0x40; a += 16)
-					{
-						printf("NCDZ: DUMP %06x:", (unsigned)a);
-						for (r = 0; r < 16; r += 2)
-							printf(" %04x", (unsigned)m68000_read_memory_16(a + r));
-						printf("\n");
-					}
-				}
-			}
 		}
 
 		sound_mute(1);
