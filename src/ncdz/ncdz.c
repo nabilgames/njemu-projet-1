@@ -340,9 +340,9 @@ static void neogeo_run(void)
 
 				dbg_frames++;
 				if (dbg_frames == 1 || (dbg_frames % 300) == 0)
-					printf("NCDZ: image %d PC=%06x watchdog=%d\n",
+					printf("NCDZ: image %d PC=%06x z80pc=%04x watchdog=%d\n",
 						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
-						(int)watchdog_counter);
+						(unsigned)z80_get_reg(Z80_PC), (int)watchdog_counter);
 
 				if (dbg_frames == 600)
 				{
@@ -351,6 +351,11 @@ static void neogeo_run(void)
 					int r;
 
 					printf("NCDZ: DUMP SR=%04x\n", (unsigned)m68000_get_reg(M68K_SR));
+					printf("NCDZ: Z80 PC=%04x SP=%04x AF=%04x HL=%04x HALT=%d IFF1=%d IM=%d IRQ=%d\n",
+						(unsigned)z80_get_reg(Z80_PC), (unsigned)z80_get_reg(Z80_SP),
+						(unsigned)z80_get_reg(Z80_AF), (unsigned)z80_get_reg(Z80_HL),
+						(int)z80_get_reg(Z80_HALT), (int)z80_get_reg(Z80_IFF1),
+						(int)z80_get_reg(Z80_IM), (int)z80_get_reg(Z80_IRQ_STATE));
 					for (r = 0; r < 8; r++)
 						printf("NCDZ: DUMP D%d=%08x A%d=%08x\n", r,
 							(unsigned)m68000_get_reg(M68K_D0 + r), r,
