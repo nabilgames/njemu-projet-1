@@ -19,6 +19,9 @@
 #include "common/neogeo_sound_offload.h"
 #include <stdio.h>
 #include <string.h>
+extern int neogeo_ztrace_window;
+extern uint32_t neogeo_zdbg[4];
+extern uint16_t neogeo_zdbg_last_read;
 #include "common/memory_sizes.h"
 
 void swab(const void *restrict src, void *restrict dest, ssize_t nbytes);
@@ -344,6 +347,17 @@ static void neogeo_run(void)
 						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
 						(unsigned)z80_get_reg(Z80_PC), (int)watchdog_counter);
 
+				if (dbg_frames >= 600 && dbg_frames < 612)
+				{
+					neogeo_ztrace_window = (dbg_frames < 604);
+					printf("NCDZ: F%d PC=%06x D0=%08x D1=%08x D2=%08x w=%u r=%u zc=%u zr=%u last=%04x z80pc=%04x\n",
+						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
+						(unsigned)m68000_get_reg(M68K_D0), (unsigned)m68000_get_reg(M68K_D1),
+						(unsigned)m68000_get_reg(M68K_D2),
+						(unsigned)neogeo_zdbg[0], (unsigned)neogeo_zdbg[1],
+						(unsigned)neogeo_zdbg[2], (unsigned)neogeo_zdbg[3],
+						(unsigned)neogeo_zdbg_last_read, (unsigned)z80_get_reg(Z80_PC));
+				}
 				if (dbg_frames == 600)
 				{
 					uint32_t pc = m68000_get_reg(M68K_PC);
