@@ -105,7 +105,10 @@ bool resource_source_stat(resource_source_t *source,
         if (length < 0 || (size_t)length >= sizeof(path))
             return false;
 
-        if (stat(path, &st) == 0 && (S_ISREG(st.st_mode) || st.st_size > 0))
+        memset(&st, 0, sizeof(st));
+
+        if (stat(path, &st) == 0 && st.st_size > 0 &&
+            (uint64_t)st.st_size <= 0x7fffffffULL)
         {
             /* Pilotes PS2 : S_IFREG peut manquer, mais la taille est fournie. */
             info->size = (uint64_t)st.st_size;
@@ -113,6 +116,7 @@ bool resource_source_stat(resource_source_t *source,
         }
         else
         {
+            /* stat() absent, vide ou valeur douteuse : on mesure le fichier. */
             /* Dernier recours : ouvrir le fichier et mesurer sa taille. */
             int fd = open(path, O_RDONLY, 0777);
             off_t end;
