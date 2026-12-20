@@ -1125,10 +1125,23 @@ int neogeo_ztrace_window;
 uint32_t neogeo_zdbg[4];
 uint16_t neogeo_zdbg_last_read;
 
+static void ztrace_sync(void);
+
 #define ZTRACE(...) do { \
 	if (ztrace_count < 40) { ztrace_count++; printf(__VA_ARGS__); } \
 	else if (neogeo_ztrace_window && ztrace_win_count < 150) { ztrace_win_count++; printf(__VA_ARGS__); } \
 } while (0)
+
+static void ztrace_sync(void)
+{
+	if (neogeo_ztrace_window != ztrace_window_prev)
+	{
+		ztrace_window_prev = neogeo_ztrace_window;
+		ztrace_last_res = 0xffff;
+		if (neogeo_ztrace_window)
+			ztrace_win_count = 0;
+	}
+}
 
 READ16_HANDLER( neogeo_z80_r )
 {
@@ -1148,11 +1161,7 @@ READ16_HANDLER( neogeo_z80_r )
 		res &= 0x7fff;
 	neogeo_zdbg[1]++;
 	neogeo_zdbg_last_read = res;
-	if (neogeo_ztrace_window != ztrace_window_prev)
-	{
-		ztrace_window_prev = neogeo_ztrace_window;
-		ztrace_last_res = 0xffff;
-	}
+	ztrace_sync();
 	if (res != ztrace_last_res)
 	{
 		ZTRACE("NCDZ: ZTRACE lecture $320000 = %04x (pending=%d reponse=%02x commande=%02x pc=%06x)\n",
@@ -1179,6 +1188,7 @@ TIMER_CALLBACK( neogeo_sound_write )
 
 WRITE16_HANDLER( neogeo_z80_w )
 {
+	ztrace_sync();
 	neogeo_zdbg[0]++;
 	ZTRACE("NCDZ: ZTRACE ecriture $320000 data=%04x (68k pc=%06x)\n",
 		(unsigned)data, (unsigned)m68000_get_reg(M68K_PC));
