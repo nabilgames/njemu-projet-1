@@ -19,6 +19,11 @@
 
 #define CPU_NOTACTIVE	-1
 
+/* When the 68000 polls an unchanged sound status, the emulated time given to
+ * the Z80 is limited to the time the 68000 used plus this quantum (in
+ * microseconds), instead of the whole remaining timer interval. */
+#define SOUND_POLL_QUANTUM_US	100
+
 
 /******************************************************************************
 	Macros
@@ -73,6 +78,7 @@ static uint32_t sound_poll_pc;
 static uint16_t sound_poll_status;
 static uint8_t sound_poll_reads;
 static int sound_poll_slice_ended;
+static int sound_poll_elapsed_us;
 
 
 /******************************************************************************
@@ -120,6 +126,7 @@ static void cpu_execute(int cpunum)
 			sound_poll_status = 0;
 			sound_poll_reads = 0;
 			sound_poll_slice_ended = 0;
+			sound_poll_elapsed_us = 0;
 		}
 		cpu[cpunum].cycles = timer_ticks * cpu[cpunum].cycles_per_usec;
 		if (!skip_cpu)
@@ -129,6 +136,18 @@ static void cpu_execute(int cpunum)
 			if (cpunum == CPU_Z80)
 				z80_end_time = timer_get_time_us();
 			active_cpu = CPU_NOTACTIVE;
+
+			if (cpunum == CPU_M68000 && sound_poll_slice_ended)
+			{
+				/* Let the Z80 run only a short time, so that a sound
+				 * command handshake does not cost a whole frame. */
+				int limit = sound_poll_elapsed_us + SOUND_POLL_QUANTUM_US;
+
+				if (limit < 1)
+					limit = 1;
+				if (limit < timer_ticks)
+					timer_ticks = limit;
+			}
 		}
 		else if (cpunum == CPU_Z80)
 			z80_end_time = z80_start_time + (uint64_t)(uint32_t)timer_ticks;
@@ -262,8 +281,10 @@ void timer_interleave_sound_poll(uint32_t pc, uint16_t status)
 		return;
 
 	/* The 68000 is polling an unchanged sound status at the same PC. End the
-	 * current CPU slice as idle time; sound execution and timers still advance
-	 * through the complete timer_ticks interval. */
+	 * current CPU slice; the Z80 then runs for a short quantum only. */
+	sound_poll_elapsed_us = cpu_elapsed_time(CPU_M68000);
+	if (sound_poll_elapsed_us < 0)
+		sound_poll_elapsed_us = 0;
 	*cpu[CPU_M68000].icount = 0;
 	sound_poll_slice_ended = 1;
 }
