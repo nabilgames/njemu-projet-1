@@ -16,9 +16,16 @@
 
 #define ZIP_ENTRY_BYTE_CACHE_SIZE 4096
 
+/* Size of the stdio buffer used for the archive file. The default stdio
+ * buffer is tiny, which turns every ZIP read into many small, overlapping
+ * 1-2 sector requests on a CD/DVD image (very slow). 64 KB gives few, large
+ * requests (32 sectors). */
+#define ZIP_FILE_BUFFER_SIZE (64 * 1024)
+
 typedef struct zip_archive_state_t
 {
     mz_zip_archive archive;
+    FILE *file;
 } zip_archive_state_t;
 
 typedef struct zip_entry_state_t
@@ -56,8 +63,18 @@ bool zip_archive_open(zip_archive_t *archive, const char *path)
     if (state == NULL)
         return false;
 
-    if (!mz_zip_reader_init_file(&state->archive, path, 0))
+    state->file = fopen(path, "rb");
+    if (state->file == NULL)
     {
+        free(state);
+        return false;
+    }
+    /* A failing setvbuf() only means the default buffer stays in use. */
+    (void)setvbuf(state->file, NULL, _IOFBF, ZIP_FILE_BUFFER_SIZE);
+
+    if (!mz_zip_reader_init_cfile(&state->archive, state->file, 0, 0))
+    {
+        fclose(state->file);
         free(state);
         return false;
     }
@@ -77,6 +94,8 @@ void zip_archive_close(zip_archive_t *archive)
     if (state != NULL)
     {
         mz_zip_reader_end(&state->archive);
+        if (state->file != NULL)
+            fclose(state->file);
         free(state);
     }
 
