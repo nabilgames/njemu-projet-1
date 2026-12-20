@@ -238,7 +238,12 @@ bool resource_file_close(resource_file_t *file)
         return false;
 
     if (file->type == RESOURCE_SOURCE_DIRECTORY)
-        ok = close(file->backend.fd) == 0;
+    {
+        /* Le pilote cdfs de la PS2 peut renvoyer une valeur non nulle a
+         * close() alors que le fichier a ete lu en entier : on ignore ce
+         * code de retour (sinon "Impossible d'ouvrir le fichier"). */
+        (void)close(file->backend.fd);
+    }
     else if (file->type == RESOURCE_SOURCE_ZIP)
         ok = zip_entry_close(&file->backend.zip);
 
