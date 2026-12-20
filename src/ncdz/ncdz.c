@@ -360,6 +360,30 @@ static void neogeo_run(void)
 						printf("NCDZ: DUMP D%d=%08x A%d=%08x\n", r,
 							(unsigned)m68000_get_reg(M68K_D0 + r), r,
 							(unsigned)m68000_get_reg(M68K_A0 + r));
+					{
+						uint32_t zb[4]; uint8_t zsc = 0, zpend = 0, zres = 0;
+						neogeo_get_z80_shadow_state(zb, &zsc, &zpend, &zres);
+						printf("NCDZ: Z80LATCH commande=%02x pending=%d reponse=%02x\n",
+							(unsigned)zsc, (int)zpend, (unsigned)zres);
+						for (a = 0x0000; a < 0x0040; a += 16)
+						{
+							printf("NCDZ: ZMEM %04x:", (unsigned)a);
+							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
+							printf("\n");
+						}
+						for (a = 0x0120; a < 0x0180; a += 16)
+						{
+							printf("NCDZ: ZMEM %04x:", (unsigned)a);
+							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
+							printf("\n");
+						}
+						for (a = 0x0200; a < 0x0260; a += 16)
+						{
+							printf("NCDZ: ZMEM %04x:", (unsigned)a);
+							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
+							printf("\n");
+						}
+					}
 					for (a = (pc - 0x40) & ~0xfu; a < pc + 0x40; a += 16)
 					{
 						printf("NCDZ: DUMP %06x:", (unsigned)a);
