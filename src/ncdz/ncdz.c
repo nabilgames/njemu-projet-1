@@ -347,9 +347,9 @@ static void neogeo_run(void)
 						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
 						(unsigned)z80_get_reg(Z80_PC), (int)watchdog_counter);
 
-				if (dbg_frames >= 600 && dbg_frames < 612)
+				if ((dbg_frames >= 600 && dbg_frames < 612) || (dbg_frames >= 2400 && dbg_frames < 2412))
 				{
-					neogeo_ztrace_window = (dbg_frames < 604);
+					neogeo_ztrace_window = (dbg_frames < 604) || (dbg_frames >= 2400 && dbg_frames < 2404);
 					printf("NCDZ: F%d PC=%06x D0=%08x D1=%08x D2=%08x w=%u r=%u zc=%u zr=%u last=%04x z80pc=%04x\n",
 						dbg_frames, (unsigned)m68000_get_reg(M68K_PC),
 						(unsigned)m68000_get_reg(M68K_D0), (unsigned)m68000_get_reg(M68K_D1),
@@ -358,7 +358,7 @@ static void neogeo_run(void)
 						(unsigned)neogeo_zdbg[2], (unsigned)neogeo_zdbg[3],
 						(unsigned)neogeo_zdbg_last_read, (unsigned)z80_get_reg(Z80_PC));
 				}
-				if (dbg_frames == 600)
+				if (dbg_frames == 600 || dbg_frames == 2400)
 				{
 					uint32_t pc = m68000_get_reg(M68K_PC);
 					uint32_t a;
@@ -395,6 +395,16 @@ static void neogeo_run(void)
 						{
 							printf("NCDZ: ZMEM %04x:", (unsigned)a);
 							for (r = 0; r < 16; r++) printf(" %02x", (unsigned)memory_region_cpu2[a + r]);
+							printf("\n");
+						}
+					}
+					{
+						uint32_t sp = m68000_get_reg(M68K_A7);
+						for (a = 0; a < 0x40; a += 16)
+						{
+							printf("NCDZ: STACK %06x:", (unsigned)(sp + a));
+							for (r = 0; r < 16; r += 2)
+								printf(" %04x", (unsigned)m68000_read_memory_16(sp + a + r));
 							printf("\n");
 						}
 					}
