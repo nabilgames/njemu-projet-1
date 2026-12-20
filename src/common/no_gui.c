@@ -187,7 +187,8 @@ void file_browser(void) {
 		}
 		else
 		{
-			sprintf(mp3_dir, "%s/mp3", game_dir);
+			if (!path_format(mp3_dir, sizeof(mp3_dir), "%s/mp3", game_dir))
+				return;
 		}
 	}
 #endif
